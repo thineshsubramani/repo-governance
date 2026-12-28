@@ -1,49 +1,27 @@
-repos:
-  include:
-    - personal-*             # name starts with personal-
-    - homelab*
-  exclude:
-    - test*                  # skip repos like test-api etc.
-    - temp-*
+owner: thineshsubramani
+include_private: false
+exclude: [audit-reports] # repository name globs
+workflow: hardening.yml  # check presence on the default branch
+max_changes: 10         # maximum repositories per apply
 
-topics:
-  - "infra"
-#   - "infra*"
-#   - "homelab"
+exports:
+  markdown: true
+  json: false
+  csv: false
 
-tags:
-  - "v0.*"
-  - "release-*"
-
-labels:
-  - "infra-managed"
-  - "bug*"
-
-ownership:
-  - "thineshsubramani"          
-  # - "DevOpsInsightLab"
-
-tasks:
-  topics:
-    add:
-      - "awesome-sre"
-    remove:
-      - "certified"
-
-  labels:
-    add:
-      - name: "infra-managed"
-        color: "00ff00"
-        description: "Managed by repo-governor"
-    remove:
-      - "infra-managed"
-
-  tags:
-    add:
-      - name: "v0.0.1"
-        commit: "HEAD"
-    remove:
-      - "v0.0.1"
-    rename:
-      - old: "v0.0.1"
-        new: "v0.0.2"
+# Each group matches ANY name AND ANY language when both lists are set.
+# Groups can overlap. Only add/remove change GitHub topics, and only on apply.
+groups:
+  - name: Developer tools
+    repos: [sheet-cli, cheatsheet, cheat-sh, repo-governance]
+    add: [developer-tools]
+  - name: Infrastructure
+    repos: [homelab*, terraform-*, ansible-*, k8s-*, repo-governance]
+    add: [infrastructure]
+    # remove: [old-topic]
+  - name: Go
+    languages: [Go]
+    add: [golang]
+  - name: Rust
+    languages: [Rust]
+    add: [rust]

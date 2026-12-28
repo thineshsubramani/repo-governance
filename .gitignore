@@ -1,14 +1,7 @@
-# caches
-__pycache__/
-*.py[cod]
-*.pyo
-
-# Ve
-.env/
-.venv/
-venv/
-ENV/
-
-# others
+/rgov
+/out/
+.env
+*.local.yaml
+*.test
+coverage.out
 .DS_Store
-Thumbs.db

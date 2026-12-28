@@ -1,23 +1,57 @@
-name: Repo Audit Runner
-
+name: Public repository audit
 on:
   schedule:
-    - cron: "0 2 * * *"  # Runs daily at 2:00 AM UTC
+    - cron: '17 2 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+concurrency:
+  group: public-audit
+  cancel-in-progress: false
+
 jobs:
-  run-audit:
+  scan:
     runs-on: ubuntu-latest
-    env:
-      GITHUB_TOKEN: ${{ secrets.REPO_TOKEN }}
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Python dependencies
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the CLI image
+        run: docker build -t rgov:audit .
+      - name: Generate public inventory
+        env:
+          GITHUB_TOKEN: ${{ secrets.REPO_TOKEN || github.token }}
         run: |
-          pip install -r requirements.txt
-
-      - name: Run audit script
-        run: python3 main.py
+          mkdir out
+          docker run --rm --read-only --user "$(id -u):$(id -g)" -e GITHUB_TOKEN \
+            -v "$PWD/config.yaml:/config.yaml:ro" -v "$PWD/out:/out" \
+            rgov:audit scan --public-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-inventory
+          path: out/
+          if-no-files-found: error
+      - name: Check publication settings
+        id: publish
+        env:
+          REPORT_TOKEN: ${{ secrets.AUDIT_REPORT_TOKEN }}
+        run: |
+          if [[ -n "$REPORT_TOKEN" && -s out/README.md ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.publish.outputs.enabled == 'true'
+        with:
+          repository: ${{ github.repository_owner }}/audit-reports
+          path: target
+          token: ${{ secrets.AUDIT_REPORT_TOKEN }}
+      - name: Publish changed Markdown only
+        if: steps.publish.outputs.enabled == 'true'
+        working-directory: target
+        run: |
+          install -m 644 ../out/README.md README.md
+          git add -- README.md
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh public inventory'
+          git push
